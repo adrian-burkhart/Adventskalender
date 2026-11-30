@@ -5,9 +5,9 @@ import { memo, useEffect, useRef, type CSSProperties } from "react"
 import giftWichtel from "../../../public/images/gift-wichtel.webp"
 
 /**
- * How long the jingle at the start of the outro audio runs, from the moment
- * the audio starts (it opens with up to a second of silence). The result
- * shows when it ends, as the gift used to.
+ * How long the jingle (public/sounds/outro-jingle.mp3) runs, from the moment
+ * it starts (it opens with about a second of silence). The result shows
+ * then; the jingle fades out under it and the outro audio follows.
  */
 export const JINGLE_MS = 7000
 
@@ -21,7 +21,7 @@ const Anticipation = memo(
     started,
     onDone,
   }: {
-    /** True once the outro audio plays (or without it, right away). */
+    /** True once the jingle plays (or, when it is held back, soon anyway). */
     started: boolean
     onDone: () => void
   }) => {
