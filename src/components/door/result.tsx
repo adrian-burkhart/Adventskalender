@@ -88,8 +88,7 @@ function Explanation({ result }: { result: ResultData }) {
       )}
       {result.timedOut && !result.leftPage && <p>Die Zeit war leider um.</p>}
       <p>
-        Die richtige Antwort lautet:{" "}
-        <strong className="whitespace-nowrap">{result.correctAnswer}</strong>
+        Die richtige Antwort lautet: <strong>{result.correctAnswer}</strong>
       </p>
     </div>
   )

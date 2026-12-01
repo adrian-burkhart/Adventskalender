@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
-import AudioPlayer from "./audio-player"
+import AudioPlayer, { PlayPauseButton } from "./audio-player"
 import Button, { ButtonLink } from "./button"
 import Countdown from "./door/countdown"
 import Anticipation from "./door/anticipation"
@@ -164,31 +164,69 @@ const QuestionStep = memo(
 )
 
 /**
- * The outro audio starts with a jingle; while it plays, something builds up
- * to the result, which shows when the jingle ends.
+ * The jingle that plays while the Wichtel brings the present. The outros
+ * from the CMS used to start with it; since 2026 they are speech only, so
+ * the app plays it first and the outro right after it.
+ */
+const JINGLE_URL = "/sounds/outro-jingle.mp3"
+
+/**
+ * First the jingle, while something builds up to the result, which shows
+ * when the jingle ends; then the outro audio with the explanation. Both play
+ * on one audio element: it was started right after the answer was sent, so
+ * phones let it go on to the outro without another tap.
  */
 const OutroStep = memo(
   ({ result, doorNumber }: { result: Result; doorNumber: number }) => {
     const [started, setStarted] = useState(false)
     const [revealed, setRevealed] = useState(false)
+    const [track, setTrack] = useState<"jingle" | "outro">("jingle")
+    const [isPlaying, setIsPlaying] = useState(true)
+    const audioRef = useRef<HTMLAudioElement>(null)
 
-    // Without outro audio, or when the browser holds it back, start anyway.
+    // When the browser holds the jingle back, start anyway.
     useEffect(() => {
-      const timer = setTimeout(
-        () => setStarted(true),
-        result.outroAudio ? 1500 : 0,
-      )
+      const timer = setTimeout(() => setStarted(true), 1500)
       return () => clearTimeout(timer)
+    }, [])
+
+    const playOutro = useCallback(() => {
+      if (!result.outroAudio) {
+        setIsPlaying(false)
+        return
+      }
+      setTrack("outro")
     }, [result.outroAudio])
+
+    useEffect(() => {
+      if (track !== "outro") return
+      audioRef.current?.play().catch(() => setIsPlaying(false))
+    }, [track])
 
     return (
       <div className="flex w-full flex-col items-center gap-6">
-        {result.outroAudio && (
-          <AudioPlayer
+        <audio
+          ref={audioRef}
+          autoPlay
+          src={track === "jingle" ? JINGLE_URL : (result.outroAudio ?? "")}
+          onPlaying={() => {
+            setIsPlaying(true)
+            setStarted(true)
+          }}
+          onPause={() => setIsPlaying(false)}
+          onEnded={track === "jingle" ? playOutro : () => setIsPlaying(false)}
+          // If the jingle can't load, go straight on to the outro.
+          onError={track === "jingle" ? playOutro : undefined}
+        />
+        {(track === "jingle" || result.outroAudio) && (
+          <PlayPauseButton
             smallButton
-            autoPlay
-            url={result.outroAudio}
-            onPlaying={() => setStarted(true)}
+            isPlaying={isPlaying}
+            playAudio={() => {
+              audioRef.current?.play()
+              setIsPlaying(true)
+            }}
+            pauseAudio={() => audioRef.current?.pause()}
           />
         )}
         {revealed ? (

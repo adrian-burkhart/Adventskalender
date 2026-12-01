@@ -268,7 +268,7 @@
 
 /* --- Before the result ---------------------------------------------------
    Runs on its own while the jingle plays (7 s). Everything waits until
-   .anticipation-playing is set, when the outro audio starts. */
+   .anticipation-playing is set, when the jingle starts. */
 
 .anticipation-carry {
   opacity: 0;
