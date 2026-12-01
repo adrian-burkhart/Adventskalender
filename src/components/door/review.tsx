@@ -56,7 +56,7 @@ const Review = memo(
               <li
                 key={option}
                 className={clsx(
-                  "flex min-h-[3rem] items-center justify-between gap-3 rounded-2xl border-2 px-4 py-2 text-base",
+                  "flex min-h-[3rem] flex-col justify-center gap-0.5 rounded-2xl border-2 px-4 py-2 text-base",
                   isRight
                     ? "border-gold bg-gold/90 font-semibold text-pine-950"
                     : isMine
@@ -66,16 +66,14 @@ const Review = memo(
                         : "border-gold/40 bg-black/30",
                 )}
               >
+                {/* Above the answer, so a long answer keeps the full width.
+                    A right pick needs no label: the gold says it. */}
+                {isRight !== isMine && (
+                  <span className="text-sm">
+                    {isRight ? "Richtige Antwort" : "Deine Antwort"}
+                  </span>
+                )}
                 <span>{option}</span>
-                <span className="shrink-0 text-sm">
-                  {isRight && isMine
-                    ? "Deine Antwort, richtig"
-                    : isRight
-                      ? "Richtige Antwort"
-                      : isMine
-                        ? "Deine Antwort"
-                        : null}
-                </span>
               </li>
             )
           })}
