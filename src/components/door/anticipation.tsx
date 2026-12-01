@@ -6,8 +6,8 @@ import giftWichtel from "../../../public/images/gift-wichtel.webp"
 
 /**
  * How long the jingle (public/sounds/outro-jingle.mp3) runs, from the moment
- * it starts (it opens with about a second of silence). The result shows
- * then; the jingle fades out under it and the outro audio follows.
+ * it starts. Its music ends as the present opens; the result shows then and
+ * the outro audio follows.
  */
 export const JINGLE_MS = 7000
 
