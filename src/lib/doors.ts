@@ -3,7 +3,7 @@ import { DateTime } from "luxon"
 export const TIME_ZONE = "Europe/Berlin"
 export const DOOR_COUNT = 24
 /** Seconds a player has for a question once they press "Bereit". */
-export const QUESTION_SECONDS = 30
+export const QUESTION_SECONDS = 60
 /** Extra seconds the server accepts, for slow networks. */
 export const GRACE_SECONDS = 3
 

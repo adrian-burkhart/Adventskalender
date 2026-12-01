@@ -81,15 +81,15 @@ describe("doorState", () => {
 describe("question deadline", () => {
   const started = at("2026-12-05T12:00:00Z")
 
-  it("is 30 seconds after Bereit", () => {
+  it("is 60 seconds after Bereit", () => {
     expect(questionDeadline(started).toISOString()).toBe(
-      "2026-12-05T12:00:30.000Z",
+      "2026-12-05T12:01:00.000Z",
     )
   })
 
   it("allows a few seconds of network delay, not more", () => {
-    expect(isWithinDeadline(started, at("2026-12-05T12:00:33Z"))).toBe(true)
-    expect(isWithinDeadline(started, at("2026-12-05T12:00:34Z"))).toBe(false)
+    expect(isWithinDeadline(started, at("2026-12-05T12:01:03Z"))).toBe(true)
+    expect(isWithinDeadline(started, at("2026-12-05T12:01:04Z"))).toBe(false)
   })
 })
 
