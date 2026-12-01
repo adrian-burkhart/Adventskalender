@@ -168,7 +168,7 @@ test("Neue Mitspielerin: registrieren, spielen, Passwort und Login-Code", async 
       visible(page.getByText("Türchen 1 · schon beantwortet")),
     ).toBeVisible()
     await expect(
-      visible(page.getByText("Deine Antwort, richtig")),
+      visible(page.getByText(`Dafür hast du ${door1.reward} Punkte bekommen.`)),
     ).toBeVisible()
 
     await page.goto(`/${year}/${env.lockedDoor()}`)
