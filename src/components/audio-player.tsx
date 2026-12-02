@@ -15,17 +15,20 @@ export const PlayPauseButton = memo(
     smallButton,
     pauseAudio,
     playAudio,
+    label,
   }: {
     smallButton: boolean
     isPlaying: boolean
     pauseAudio: () => void
     playAudio: () => void
+    /** Shown next to the button and clickable like it. */
+    label?: string
   }) => {
     return (
       <button
         type="button"
         onClick={isPlaying ? pauseAudio : playAudio}
-        className="rounded-full focus-visible:ring-4 focus-visible:ring-gold/60 focus-visible:outline-hidden"
+        className="flex items-center gap-2 rounded-full text-base focus-visible:ring-4 focus-visible:ring-gold/60 focus-visible:outline-hidden"
       >
         <Image
           src={isPlaying ? pauseButton : playButton}
@@ -33,6 +36,7 @@ export const PlayPauseButton = memo(
           width={smallButton ? 40 : 280}
           priority={!smallButton}
         />
+        {label && <span className="pr-2">{label}</span>}
       </button>
     )
   },
@@ -58,13 +62,12 @@ const AudioPlayer = memo(
     hideButton?: boolean
   }) => {
     const audioRef = useRef<HTMLAudioElement>(null)
-    const [isPlaying, setIsPlaying] = useState(autoPlay)
+    // Set once the sound really plays: browsers may hold autoplay back, and
+    // then the button has to offer "play".
+    const [isPlaying, setIsPlaying] = useState(false)
 
     const playAudio = () => {
-      if (audioRef.current) {
-        audioRef.current.play()
-        setIsPlaying(true)
-      }
+      audioRef.current?.play().catch(() => setIsPlaying(false))
     }
 
     const pauseAudio = () => {
@@ -83,7 +86,6 @@ const AudioPlayer = memo(
 
     return (
       <div className="flex items-center justify-center">
-        {label && <div>{label}</div>}
         <audio
           autoPlay={autoPlay}
           onEnded={handleEnded}
@@ -101,6 +103,7 @@ const AudioPlayer = memo(
             isPlaying={isPlaying}
             pauseAudio={pauseAudio}
             playAudio={playAudio}
+            label={label}
           />
         )}
       </div>
