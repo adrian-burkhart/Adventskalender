@@ -69,7 +69,7 @@ const IntroStep = memo(
     return (
       <div className="mt-4 flex flex-col items-center justify-between gap-6">
         {introAudio ? (
-          <AudioPlayer url={introAudio} />
+          <AudioPlayer autoPlay url={introAudio} />
         ) : (
           <div>Ups, hier fehlt noch was.</div>
         )}

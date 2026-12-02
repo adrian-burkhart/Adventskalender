@@ -1,8 +1,8 @@
 "use client"
 
 import clsx from "clsx"
-import { memo, useState } from "react"
-import AudioPlayer from "@/components/audio-player"
+import { memo, useRef, useState } from "react"
+import { PlayPauseButton } from "@/components/audio-player"
 import Button, { ButtonLink } from "@/components/button"
 import type { DoorReview } from "@/lib/door-api"
 import { normalizeOption } from "@/lib/doors"
@@ -38,7 +38,6 @@ const Review = memo(
         <Listen
           audio={[
             ["Ansage", review.audio.intro],
-            ["Frage", review.audio.question],
             ...(revealed
               ? [["Auflösung", review.audio.outro] as [string, string | null]]
               : []),
@@ -101,19 +100,56 @@ const Review = memo(
   },
 )
 
-/** The recordings of the door, each with its play button and a label. */
+/**
+ * The recordings of the door, each a play button with its label. They play
+ * one after the other, starting on their own when the page opens (where the
+ * browser allows it); a tap plays or pauses one. The question music is left
+ * out: without the question running it is just background.
+ */
 function Listen({ audio }: { audio: [string, string | null][] }) {
-  const present = audio.filter(
+  const tracks = audio.filter(
     (entry): entry is [string, string] => entry[1] !== null,
   )
-  if (present.length === 0) return null
+  const audioRef = useRef<HTMLAudioElement>(null)
+  const [current, setCurrent] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+
+  if (tracks.length === 0) return null
+  const index = Math.min(current, tracks.length - 1)
+
+  const play = (i: number) => {
+    const element = audioRef.current
+    if (!element) return
+    if (i !== index) {
+      setCurrent(i)
+      // Right here, in the tap, so phones allow it.
+      element.src = tracks[i][1]
+    }
+    element.play().catch(() => setIsPlaying(false))
+  }
+
   return (
     <div className="flex flex-wrap justify-center gap-x-6 gap-y-3">
-      {present.map(([label, url]) => (
-        <div key={label} className="flex items-center gap-2">
-          <AudioPlayer smallButton url={url} />
-          <span className="text-base">{label}</span>
-        </div>
+      <audio
+        ref={audioRef}
+        autoPlay
+        src={tracks[index][1]}
+        onPlaying={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onEnded={() => {
+          setIsPlaying(false)
+          if (index + 1 < tracks.length) play(index + 1)
+        }}
+      />
+      {tracks.map(([label], i) => (
+        <PlayPauseButton
+          key={label}
+          smallButton
+          label={label}
+          isPlaying={isPlaying && i === index}
+          playAudio={() => play(i)}
+          pauseAudio={() => audioRef.current?.pause()}
+        />
       ))}
     </div>
   )
