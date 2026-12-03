@@ -36,7 +36,12 @@ export type DoorResponse =
   | { status: "missing" }
   | { status: "locked" }
   | { status: "answered"; review: DoorReview }
-  | { status: "intro"; introAudio: string | null }
+  | {
+      status: "intro"
+      introAudio: string | null
+      /** Sent ahead so "Bereit" can start it right in the tap (Safari). */
+      questionAudio: string | null
+    }
   | {
       status: "question"
       question: string
@@ -419,10 +424,19 @@ async function exchangeOpen(ctx: DoorContext): Promise<boolean> {
   }
 }
 
+/** Before "Bereit": the intro, and the question music to start with it. */
+function introStep(ctx: DoorContext): DoorResponse {
+  return {
+    status: "intro",
+    introAudio: ctx.question.introAudio,
+    questionAudio: ctx.question.questionAudio,
+  }
+}
+
 /** Where the player stands with this door. */
 async function doorStep(ctx: DoorContext): Promise<DoorResponse> {
   if (ctx.testMode) {
-    return { status: "intro", introAudio: ctx.question.introAudio }
+    return introStep(ctx)
   }
 
   const progress = await loadProgress(ctx)
@@ -448,7 +462,7 @@ async function doorStep(ctx: DoorContext): Promise<DoorResponse> {
     return answeredStep(ctx)
   }
 
-  return { status: "intro", introAudio: ctx.question.introAudio }
+  return introStep(ctx)
 }
 
 /** GET: where the player stands with this door. */
@@ -481,7 +495,7 @@ export async function initialDoorStep(
 export function openDoor(request: NextRequest, params: DoorParams) {
   return withDoor(request, params, async (ctx) => {
     if (ctx.testMode) {
-      return { status: "intro", introAudio: ctx.question.introAudio }
+      return introStep(ctx)
     }
     if (!isDoorAnswerable(ctx.year, ctx.door, calendarNow())) {
       return { status: "locked" }
@@ -492,7 +506,7 @@ export function openDoor(request: NextRequest, params: DoorParams) {
       p_door: ctx.door,
     })
     if (error) throw error
-    return { status: "intro", introAudio: ctx.question.introAudio }
+    return introStep(ctx)
   })
 }
 
@@ -574,8 +588,7 @@ export function submitAnswer(request: NextRequest, params: DoorParams) {
 
     const progress = await loadProgress(ctx)
     if (progress.answered) return answeredStep(ctx, progress)
-    if (!progress.startedAt)
-      return { status: "intro", introAudio: ctx.question.introAudio }
+    if (!progress.startedAt) return introStep(ctx)
 
     const timedOut = !isWithinDeadline(progress.startedAt, ctx.now)
     const correct =
