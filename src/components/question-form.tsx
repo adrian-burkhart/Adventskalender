@@ -1,7 +1,7 @@
 "use client"
 
 import { memo, useCallback, useEffect, useRef, useState } from "react"
-import AudioPlayer, { PlayPauseButton } from "./audio-player"
+import { PlayPauseButton } from "./audio-player"
 import Button, { ButtonLink } from "./button"
 import Countdown from "./door/countdown"
 import Anticipation from "./door/anticipation"
@@ -13,6 +13,7 @@ import type { DoorResponse, DoorReview } from "@/lib/door-api"
 import { ERROR_TEXT } from "@/lib/texts"
 import { useScoresContext } from "@/lib/context"
 import { FeatureFlag, useFeatureFlag } from "@/lib/feature-flags"
+import { useDoorAudio, useTrack } from "@/lib/door-audio"
 import Loading from "./loading"
 
 type Result = Extract<DoorResponse, { status: "result" }>
@@ -23,7 +24,7 @@ type Step =
   | { kind: "missing" }
   | { kind: "locked" }
   | { kind: "answered"; review: DoorReview }
-  | { kind: "intro"; introAudio: string | null }
+  | { kind: "intro"; introAudio: string | null; questionAudio: string | null }
   | {
       kind: "question"
       question: string
@@ -48,7 +49,11 @@ function toStep(response: DoorResponse): Step {
       }
     }
     case "intro":
-      return { kind: "intro", introAudio: response.introAudio }
+      return {
+        kind: "intro",
+        introAudio: response.introAudio,
+        questionAudio: response.questionAudio,
+      }
     case "result":
       return { ...response, kind: "result" }
     case "answered":
@@ -58,18 +63,45 @@ function toStep(response: DoorResponse): Step {
   }
 }
 
+/** A play/pause button for one recording on the door's audio element. */
+const TrackButton = memo(
+  ({
+    getAudio,
+    url,
+    autoPlay = false,
+    smallButton = false,
+  }: {
+    getAudio: () => HTMLAudioElement
+    url: string
+    autoPlay?: boolean
+    smallButton?: boolean
+  }) => {
+    const { isPlaying, play, pause } = useTrack(getAudio, url, { autoPlay })
+    return (
+      <PlayPauseButton
+        smallButton={smallButton}
+        isPlaying={isPlaying}
+        playAudio={play}
+        pauseAudio={pause}
+      />
+    )
+  },
+)
+
 const IntroStep = memo(
   ({
+    getAudio,
     introAudio,
     onReady,
   }: {
+    getAudio: () => HTMLAudioElement
     introAudio: string | null
     onReady: () => void
   }) => {
     return (
       <div className="mt-4 flex flex-col items-center justify-between gap-6">
         {introAudio ? (
-          <AudioPlayer autoPlay url={introAudio} />
+          <TrackButton getAudio={getAudio} url={introAudio} autoPlay />
         ) : (
           <div>Ups, hier fehlt noch was.</div>
         )}
@@ -81,11 +113,13 @@ const IntroStep = memo(
 
 const QuestionStep = memo(
   ({
+    getAudio,
     step,
     isSubmitted,
     onSubmit,
     onLeave,
   }: {
+    getAudio: () => HTMLAudioElement
     step: Extract<Step, { kind: "question" }>
     isSubmitted: boolean
     onSubmit: (option: string | null) => void
@@ -118,7 +152,12 @@ const QuestionStep = memo(
       <div className="grid w-full max-w-4xl items-start gap-4 md:grid-cols-[minmax(0,1fr)_19rem] md:gap-10">
         <div className="flex flex-col items-center gap-2 md:order-2 md:pt-4">
           {step.questionAudio && (
-            <AudioPlayer smallButton autoPlay url={step.questionAudio} />
+            <TrackButton
+              getAudio={getAudio}
+              url={step.questionAudio}
+              autoPlay
+              smallButton
+            />
           )}
           <Countdown
             deadline={step.deadline}
@@ -173,16 +212,22 @@ const JINGLE_URL = "/sounds/outro-jingle.mp3"
 /**
  * First the jingle, while something builds up to the result, which shows
  * when the jingle ends; then the outro audio with the explanation. Both play
- * on one audio element: it was started right after the answer was sent, so
- * phones let it go on to the outro without another tap.
+ * on the door's audio element, which the "Bereit" tap started, so phones
+ * let them play without another tap.
  */
 const OutroStep = memo(
-  ({ result, doorNumber }: { result: Result; doorNumber: number }) => {
+  ({
+    getAudio,
+    result,
+    doorNumber,
+  }: {
+    getAudio: () => HTMLAudioElement
+    result: Result
+    doorNumber: number
+  }) => {
     const [started, setStarted] = useState(false)
     const [revealed, setRevealed] = useState(false)
     const [track, setTrack] = useState<"jingle" | "outro">("jingle")
-    const [isPlaying, setIsPlaying] = useState(true)
-    const audioRef = useRef<HTMLAudioElement>(null)
 
     // When the browser holds the jingle back, start anyway.
     useEffect(() => {
@@ -190,43 +235,24 @@ const OutroStep = memo(
       return () => clearTimeout(timer)
     }, [])
 
-    const playOutro = useCallback(() => {
-      if (!result.outroAudio) {
-        setIsPlaying(false)
-        return
-      }
-      setTrack("outro")
-    }, [result.outroAudio])
-
-    useEffect(() => {
-      if (track !== "outro") return
-      audioRef.current?.play().catch(() => setIsPlaying(false))
-    }, [track])
+    // If the jingle can't load, go straight on to the outro.
+    const next = () => setTrack("outro")
+    const url = track === "jingle" ? JINGLE_URL : result.outroAudio
+    const { isPlaying, play, pause } = useTrack(getAudio, url, {
+      autoPlay: true,
+      onPlaying: () => setStarted(true),
+      onEnded: track === "jingle" ? next : undefined,
+      onError: track === "jingle" ? next : undefined,
+    })
 
     return (
       <div className="flex w-full flex-col items-center gap-6">
-        <audio
-          ref={audioRef}
-          autoPlay
-          src={track === "jingle" ? JINGLE_URL : (result.outroAudio ?? "")}
-          onPlaying={() => {
-            setIsPlaying(true)
-            setStarted(true)
-          }}
-          onPause={() => setIsPlaying(false)}
-          onEnded={track === "jingle" ? playOutro : () => setIsPlaying(false)}
-          // If the jingle can't load, go straight on to the outro.
-          onError={track === "jingle" ? playOutro : undefined}
-        />
-        {(track === "jingle" || result.outroAudio) && (
+        {url && (
           <PlayPauseButton
             smallButton
             isPlaying={isPlaying}
-            playAudio={() => {
-              audioRef.current?.play()
-              setIsPlaying(true)
-            }}
-            pauseAudio={() => audioRef.current?.pause()}
+            playAudio={play}
+            pauseAudio={pause}
           />
         )}
         {revealed ? (
@@ -275,6 +301,7 @@ const QuestionForm = memo(
     const testMode = useFeatureFlag(FeatureFlag.ENABLE_TEST_MODE)
     const { refreshScores } = useScoresContext()
     const needsLoad = initialStep(initial).kind === "loading"
+    const getAudio = useDoorAudio()
 
     const load = useCallback(
       (path: string, init?: RequestInit) =>
@@ -286,9 +313,10 @@ const QuestionForm = memo(
           })
           .catch((error) => {
             console.error(error)
+            getAudio().pause()
             setStep({ kind: "error" })
           }),
-      [refreshScores],
+      [refreshScores, getAudio],
     )
 
     // Test mode (admins) asks the API, which knows about it; so does a
@@ -298,6 +326,13 @@ const QuestionForm = memo(
     }, [base, load, needsLoad, testMode])
 
     const start = () => {
+      // The question music starts right here in the tap: Safari plays
+      // sound only from one, and the question comes after a request.
+      if (step.kind === "intro" && step.questionAudio) {
+        const audio = getAudio()
+        audio.src = step.questionAudio
+        audio.play().catch(() => {})
+      }
       setStep({ kind: "loading" })
       submitted.current = false
       setIsSubmitted(false)
@@ -337,6 +372,7 @@ const QuestionForm = memo(
       case "question":
         return (
           <QuestionStep
+            getAudio={getAudio}
             step={step}
             isSubmitted={isSubmitted}
             onSubmit={submit}
@@ -344,10 +380,22 @@ const QuestionForm = memo(
           />
         )
       case "result":
-        return <OutroStep result={step} doorNumber={doorNumber} />
+        return (
+          <OutroStep
+            getAudio={getAudio}
+            result={step}
+            doorNumber={doorNumber}
+          />
+        )
       case "intro":
       default:
-        return <IntroStep introAudio={step.introAudio} onReady={start} />
+        return (
+          <IntroStep
+            getAudio={getAudio}
+            introAudio={step.introAudio}
+            onReady={start}
+          />
+        )
     }
   },
 )
